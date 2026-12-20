@@ -1,0 +1,87 @@
+# Publishes @antidote-codes/agent to npm when a push to main changes its version
+# (package.json), then tags it v<version> with a GitHub release. Trusted Publishing: npm accepts
+# this workflow, in the `npm` environment, without a token, and records its provenance.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Is the version new?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      new: ${{ steps.read.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: read
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            if ! git diff --quiet "v$version" HEAD -- bin src package.json; then
+              echo "::warning::the package changed since v$version but its version did not: bump it to publish"
+            fi
+          elif [ "$(npm view "@antidote-codes/agent@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$version is already on npm (published by hand): tag it v$version"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    name: Publish ${{ needs.version.outputs.version }} to npm
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@antidote-codes/agent/v/${{ needs.version.outputs.version }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: git config --global user.email ci@example.com && git config --global user.name ci
+      - run: npm test
+      - name: Publish
+        run: npm publish
+
+  tag:
+    name: Tag v${{ needs.version.outputs.version }}
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: >
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "@antidote-codes/agent $VERSION" --generate-notes
+          --notes "npx @antidote-codes/agent@$VERSION --env <claude-code|codex|antigravity|vibe>"

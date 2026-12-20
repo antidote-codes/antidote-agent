@@ -1,0 +1,41 @@
+{
+  "name": "@antidote-codes/agent",
+  "version": "0.1.0",
+  "description": "Connect your coding agent (Claude Code, Codex, Antigravity, Vibe) to Antidote's engineering guidance, in one command",
+  "keywords": [
+    "antidote",
+    "mcp",
+    "claude-code",
+    "codex",
+    "coding-agent",
+    "skills",
+    "agents-md"
+  ],
+  "homepage": "https://app.antidote.codes/agents",
+  "bugs": "https://github.com/antidote-codes/antidote-agent/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/antidote-codes/antidote-agent.git"
+  },
+  "license": "MIT",
+  "author": "Antidote SA",
+  "type": "module",
+  "bin": {
+    "antidote-agent": "bin/antidote-agent.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
